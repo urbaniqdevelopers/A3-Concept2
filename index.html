@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UrbanIQ Legacy Brochure Gold</title>
+<meta name="claude:search" content="A flipbook of the UrbanIQ Legacy bungalow plots brochure. Turn pages of a landscape hard-cover book, zoom into the plan and map, and go full screen.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 40%,#4a382c,#17100c 75%);color:#e8ddcc;font:14px Georgia,serif;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#book{position:relative;transition:transform .9s ease}
+#host{position:relative;z-index:2}
+.board,.edge{position:absolute;transition:opacity .5s,left .9s,width .9s}
+.board{top:-7px;bottom:-7px;background:linear-gradient(135deg,#5a3018,#2d1c13);border-radius:6px;box-shadow:0 24px 45px rgba(0,0,0,.65)}
+.edge{top:2px;bottom:2px;background:repeating-linear-gradient(90deg,#f6f1e9 0 1px,#bfb3a2 1px 2px);z-index:1}
+.page{background:#f6f1e9;overflow:hidden}
+.page img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
+.page::after{content:"";position:absolute;inset:0;pointer-events:none}
+.page.l::after{background:linear-gradient(270deg,rgba(0,0,0,.28),rgba(0,0,0,.06) 4%,transparent 11%)}
+.page.r::after{background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(0,0,0,.06) 4%,transparent 11%)}
+.page.cover::after{box-shadow:inset 0 0 0 1px rgba(255,225,180,.35),inset 0 0 14px rgba(0,0,0,.35)}
+nav{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 8px max(10px,env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(214,172,110,.45);border-radius:20px;padding:7px 15px;cursor:pointer}
+button:hover{background:rgba(214,172,110,.25)}button:disabled{opacity:.3;cursor:default}
+#count{min-width:96px;text-align:center}
+#hint{display:none;text-align:center;font-size:12px;opacity:.75;padding-top:8px}
+@media (orientation:portrait) and (max-width:700px){#hint{display:block}}
+#zoom{position:fixed;inset:0;background:rgba(12,8,6,.96);z-index:50;overflow:auto;display:none;padding:56px 12px 12px}
+#zoom.on{display:block}#zoom img{display:block;margin:0 auto 12px;width:100%;max-width:1754px}
+#zoom.big img{width:1754px;max-width:none}
+#zbar{position:fixed;top:10px;right:14px;display:flex;gap:8px}#zbar button{background:#2d1c13}
+</style></head><body>
+<div id="hint">Turn your phone sideways for a bigger book</div>
+<main id="stage"><div id="book"></div></main>
+<nav>
+<button id="first">Cover</button><button id="prev" aria-label="Previous page">‹ Prev</button>
+<span id="count"></span><button id="next" aria-label="Next page">Next ›</button>
+<button id="zb">Zoom</button><button id="snd">Sound: on</button><button id="fs">Full screen</button>
+</nav>
+<div id="zoom"><div id="zbar"><button id="zs">Larger / fit</button><button id="zx">Close</button></div><div id="zimg"></div></div>
+<script src="page-flip.js"></script>
+<script>
+const N=12,R=1190.55/841.89,src=i=>`pages/p-${String(i+1).padStart(2,'0')}.jpg`,$=id=>document.getElementById(id);
+let flip,cur=0,sound=true,ac,W,busy=false;
+function build(){
+  const s=$('stage').getBoundingClientRect();
+  W=Math.floor(Math.max(120,Math.min((s.width-36)/2,(s.height-36)*R)));
+  const H=Math.round(W/R),book=$('book');
+  if(flip)flip.destroy();
+  book.innerHTML='<div class="board" id="board"></div><div class="edge" id="el"></div><div class="edge" id="er"></div><div id="host"></div>';
+  book.style.width=W*2+'px';book.style.height=H+'px';
+  const host=$('host'),pages=[];
+  for(let i=0;i<N;i++){
+    const d=document.createElement('div'),cover=i===0||i===N-1;
+    d.className='page '+(cover?'cover':i%2?'l':'r');d.dataset.density=cover?'hard':'soft';
+    d.innerHTML=`<img src="${src(i)}" alt="Brochure page ${i+1}">`;host.appendChild(d);pages.push(d);
+  }
+  flip=new St.PageFlip(host,{width:W,height:H,size:'fixed',showCover:true,usePortrait:false,drawShadow:true,maxShadowOpacity:.55,flippingTime:1000,mobileScrollSupport:false,startPage:cur});
+  flip.loadFromHTML(pages);
+  flip.on('flip',e=>{cur=e.data;layout(cur)});
+  flip.on('changeState',e=>{
+    busy=e.data!=='read';
+    if(e.data==='flipping'){rustle();if(cur===0||cur>=N-1)layout(cur===0?1:N-3,true)}
+    if(e.data==='read')layout(cur);
+  });
+  layout(cur);
+}
+function layout(p,moving){
+  const front=p===0,back=p>=N-1,b=$('board');
+  $('book').style.transform=`translateX(${front?-W/2:back?W/2:0}px)`;
+  b.style.left=(front?W-7:-7)+'px';b.style.width=(front||back?W+14:2*W+14)+'px';
+  b.style.opacity=moving?0:1;
+  const t=Math.min(6,Math.ceil(p/2)),l=$('el'),r=$('er');
+  l.style.width=(front||back?0:t)+'px';l.style.left=-t+'px';
+  r.style.width=(front||back?0:6-t+1)+'px';r.style.left=2*W+'px';
+  if(moving)return;
+  $('count').textContent=front?'Cover':back?'Back cover':`Pages ${p+1}–${p+2}`;
+  $('prev').disabled=$('first').disabled=front;$('next').disabled=back;
+}
+function rustle(){
+  if(!sound)return;
+  try{
+    ac=ac||new AudioContext();ac.resume();
+    const n=ac.sampleRate*.45,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*i/n),2);
+    const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    s.buffer=buf;f.type='bandpass';f.frequency.value=2600;f.Q.value=.6;g.gain.value=.12;
+    s.connect(f).connect(g).connect(ac.destination);s.start();
+  }catch(e){}
+}
+$('next').onclick=()=>busy||flip.flipNext('bottom');
+$('prev').onclick=()=>busy||flip.flipPrev('bottom');
+$('first').onclick=()=>{cur=0;flip.turnToPage(0);layout(0)};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent='Sound: '+(sound?'on':'off')};
+$('fs').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();p?.catch(()=>{})};
+$('zb').onclick=()=>{
+  const list=cur===0?[0]:cur>=N-1?[N-1]:[cur,cur+1];
+  $('zimg').innerHTML=list.map(i=>`<img src="${src(i)}" alt="Page ${i+1}">`).join('');$('zoom').classList.add('on');
+};
+$('zx').onclick=()=>$('zoom').classList.remove('on','big');
+$('zs').onclick=()=>$('zoom').classList.toggle('big');
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')return $('zx').click();
+  if($('zoom').classList.contains('on'))return;
+  if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click();
+});
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(build,200)});
+build();
+</script></body></html>
